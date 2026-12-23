@@ -428,22 +428,22 @@
 <body>
   <section class="hero" aria-label="구독 요약">
     <div class="hero-top">
-      <div class="hero-label">내 구독 현황 · 월 정기결제 합계</div>
+      <div class="hero-label">내 구독 현황 · 월 환산 총 합계</div>
       <div class="hero-date">2026-12-23</div>
     </div>
-    <p class="hero-total" id="hero-total">₩425,371<span>/ 월</span></p>
-    <p class="hero-sub">환율 기준: 1 USD = 1,337.90원 · 1 HKD = 170.74원 · 연간 구독 3건 합 ₩198,047/년(월 약 ₩16,504) 별도</p>
+    <p class="hero-total" id="hero-total">₩443,541<span>/ 월</span></p>
+    <p class="hero-sub" id="hero-sub">월 결제 + 연간 결제(÷12) 포함 · 환율 1 USD = 1,337.90원 · 1 HKD = 170.74원</p>
     <div class="hero-meta">
       <div class="meta-box">
-        <div class="meta-val" id="m-active">6</div>
-        <div class="meta-lbl">월 구독</div>
+        <div class="meta-val" id="m-active">10</div>
+        <div class="meta-lbl">전체 항목</div>
       </div>
       <div class="meta-box">
         <div class="meta-val" id="m-soon">3</div>
-        <div class="meta-lbl">곧 갱신·결정</div>
+        <div class="meta-lbl">곧 갱신</div>
       </div>
       <div class="meta-box">
-        <div class="meta-val" id="m-verify">3</div>
+        <div class="meta-val" id="m-verify">1</div>
         <div class="meta-lbl">확인 필요</div>
       </div>
     </div>
@@ -629,6 +629,7 @@
       name: "한국건설기술인협회",
       provider: "연회비",
       price: "₩20,000",
+      krwAnnual: 20000,
       cycle: "연",
       nextDate: "2026년분 확인",
       status: "verify",
@@ -645,6 +646,7 @@
       name: "Todoist",
       provider: "Doist",
       price: "$60.00",
+      krwAnnual: 92201,
       cycle: "연",
       nextDate: "2027-03-23",
       status: "active",
@@ -661,6 +663,7 @@
       name: "Obsidian",
       provider: "Obsidian",
       price: "₩72,773",
+      krwAnnual: 72773,
       cycle: "연",
       nextDate: "2027-01-12",
       status: "soon",
@@ -677,6 +680,7 @@
       name: "Zotero",
       provider: "Zotero",
       price: "$22.00",
+      krwAnnual: 33073,
       cycle: "연",
       nextDate: "2027-02-07",
       status: "active",
@@ -708,6 +712,9 @@
     if (item.krwMonthly) return item.krwMonthly;
     if (item.usdMonthly) return Math.round(item.usdMonthly * USD_TO_KRW);
     if (item.hkdMonthly) return Math.round(item.hkdMonthly * HKD_TO_KRW);
+    if (item.krwAnnual) return Math.round(item.krwAnnual / 12);
+    if (item.usdAnnual) return Math.round((item.usdAnnual * USD_TO_KRW) / 12);
+    if (item.hkdAnnual) return Math.round((item.hkdAnnual * HKD_TO_KRW) / 12);
     return 0;
   }
   function esc(s) {
@@ -720,23 +727,28 @@
     const custom = loadCustom();
     const all = [...BASE_ITEMS, ...custom];
 
-    let totalKrw = 0;
-    let activeMonthly = 0;
+    let monthlyPart = 0;
+    let annualMonthlyPart = 0;
+    let activeCount = 0;
     let soonCnt = 0;
     let verifyCnt = 0;
     all.forEach(item => {
       const k = estKrw(item);
       if (k > 0) {
-        totalKrw += k;
-        activeMonthly += 1;
+        activeCount += 1;
+        if (item.cycle === "연") annualMonthlyPart += k;
+        else monthlyPart += k;
       }
       if (item.status === "soon") soonCnt += 1;
       if (item.status === "verify") verifyCnt += 1;
     });
+    const totalKrw = monthlyPart + annualMonthlyPart;
 
     document.getElementById("hero-total").innerHTML =
       "₩" + totalKrw.toLocaleString("ko-KR") + "<span>/ 월</span>";
-    document.getElementById("m-active").textContent = String(activeMonthly);
+    document.getElementById("hero-sub").textContent =
+      `월 결제 ₩${monthlyPart.toLocaleString("ko-KR")} + 연간 환산 ₩${annualMonthlyPart.toLocaleString("ko-KR")}/월 · 1 USD = 1,337.90원`;
+    document.getElementById("m-active").textContent = String(activeCount);
     document.getElementById("m-soon").textContent = String(soonCnt);
     document.getElementById("m-verify").textContent = String(verifyCnt);
 
@@ -756,9 +768,11 @@
     listEl.innerHTML = visible.map(item => {
       const isOpen = openId === item.id;
       const k = estKrw(item);
-      const krwSub = (item.usdMonthly || item.hkdMonthly) && k
-        ? "약 ₩" + k.toLocaleString("ko-KR")
-        : esc(item.cycle || "");
+      const krwSub = item.cycle === "연" && k
+        ? "월 약 ₩" + k.toLocaleString("ko-KR")
+        : ((item.usdMonthly || item.hkdMonthly) && k
+          ? "약 ₩" + k.toLocaleString("ko-KR")
+          : esc(item.cycle || ""));
       const linkBtn = item.manageUrl
         ? `<a class="${item.isCancel ? "cancel-btn" : "manage-btn"}" href="${esc(item.manageUrl)}" target="_blank" rel="noopener noreferrer">${esc(item.manageLabel || "관리 페이지 ↗")}</a>`
         : "";
@@ -856,6 +870,10 @@
       if (price.includes("$") && !price.toUpperCase().includes("HK")) item.usdMonthly = num;
       else if (price.toUpperCase().includes("HK")) item.hkdMonthly = num;
       else item.krwMonthly = Math.round(num);
+    } else if (cycle === "연") {
+      if (price.includes("$") && !price.toUpperCase().includes("HK")) item.usdAnnual = num;
+      else if (price.toUpperCase().includes("HK")) item.hkdAnnual = num;
+      else item.krwAnnual = Math.round(num);
     }
     const items = loadCustom();
     items.push(item);
